@@ -202,7 +202,8 @@ battfd(void)
 		if (supply == NULL)
 			break;
 
-		supply_dir = openat(dirfd(supplies), supply->d_name, O_RDONLY | O_DIRECTORY);
+		supply_dir = openat(dirfd(supplies), supply->d_name,
+		    O_RDONLY | O_DIRECTORY);
 		if (supply_dir == -1)
 			continue;
 
@@ -212,7 +213,8 @@ battfd(void)
 			continue;
 		}
 
-		if (read(typefd, type_str, sizeof(type_str)) != sizeof(type_str)) {
+		if (read(typefd, type_str, sizeof(type_str)) !=
+		    sizeof(type_str)) {
 			close(supply_dir);
 			close(typefd);
 			continue;
@@ -240,12 +242,12 @@ battfd(void)
 int
 battfd(void)
 {
-    int fd;
+	int fd;
 
-    fd = open(ACPI_BATTERY, O_RDONLY);
-    if (fd == -1)
-        perror(ACPI_BATTERY);
-    return fd;
+	fd = open(ACPI_BATTERY, O_RDONLY);
+	if (fd == -1)
+		perror(ACPI_BATTERY);
+	return fd;
 }
 #else
 #error "reading battery status is not supported on this platform"
@@ -311,11 +313,11 @@ main(int argc, char* argv[])
 	    &gcv);
 
 	XClassHint *class_hint = XAllocClassHint();
-    if (class_hint) {
-    	class_hint->res_name = WINDOW_INSTANCE;
-    	class_hint->res_class = WINDOW_CLASS;
-    	XSetClassHint(xinfo.dpy, xinfo.win, class_hint);
-    	XFree(class_hint);
+	if (class_hint) {
+		class_hint->res_name = WINDOW_INSTANCE;
+		class_hint->res_class = WINDOW_CLASS;
+		XSetClassHint(xinfo.dpy, xinfo.win, class_hint);
+		XFree(class_hint);
 	}
 
 	/* load XPMs */
@@ -472,22 +474,23 @@ read_power(void)
 void
 read_power(void)
 {
-    int remaining, ac;
-    size_t len = sizeof(int);
+	int remaining, ac;
+	size_t len = sizeof(int);
 
-    if (sysctlbyname("hw.acpi.battery.life", &remaining, &len, NULL, 0) == -1) {
-        perror("sysctl hw.acpi.battery.life");
-        power.remaining = 0;
-    } else {
-        power.remaining = remaining;
-    }
+	if (sysctlbyname("hw.acpi.battery.life", &remaining, &len, NULL,
+	    0) == -1) {
+		perror("sysctl hw.acpi.battery.life");
+		power.remaining = 0;
+	} else {
+		power.remaining = remaining;
+	}
 
-    if (sysctlbyname("hw.acpi.acline", &ac, &len, NULL, 0) == -1) {
-        perror("sysctl hw.acpi.acline");
-        power.ac = 0;
-    } else {
-        power.ac = (ac == 1);
-    }
+	if (sysctlbyname("hw.acpi.acline", &ac, &len, NULL, 0) == -1) {
+		perror("sysctl hw.acpi.acline");
+		power.ac = 0;
+	} else {
+		power.ac = (ac == 1);
+	}
 }
 #endif
 
