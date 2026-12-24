@@ -38,6 +38,9 @@
 
 #ifdef __OpenBSD__
 #include <machine/apmvar.h>
+#include <sys/sensors.h>
+#include <sys/sysctl.h>
+#include <errno.h>
 #endif
 
 #ifdef __linux__
@@ -93,6 +96,7 @@ struct {
 	int apmfd;
 	int remaining;
 	int ac;
+	int charging_rate;
 } power = { 0, -1, 0 };
 
 struct icon_map_entry {
@@ -435,6 +439,10 @@ void
 read_power(void)
 {
 	struct apm_power_info apm_info;
+	struct sensordev sd;
+	struct sensor s;
+	size_t len;
+	int mib[5], dev, found = 0;
 
 	if (ioctl(power.apmfd, APM_IOC_GETPOWER, &apm_info) == -1)
 		err(1, "APM_IOC_GETPOWER");
@@ -445,6 +453,38 @@ read_power(void)
 		power.remaining = apm_info.battery_life;
 
 	power.ac = (apm_info.ac_state == APM_AC_ON);
+
+	/* find hw.sensors.acpibat0.power0 */
+	mib[0] = CTL_HW;
+	mib[1] = HW_SENSORS;
+
+	for (dev = 0; dev < 100; dev++) {
+		mib[2] = dev;
+		len = sizeof(sd);
+		memset(&sd, 0, sizeof(sd));
+		if (sysctl(mib, 3, &sd, &len, NULL, 0) == -1) {
+			if (errno == ENXIO)
+				continue;
+			if (errno == ENOENT)
+				break;
+			continue;
+		}
+		if (strncmp(sd.xname, "acpibat", 7) == 0) {
+			found = 1;
+			break;
+		}
+	}
+
+	if (found) {
+		/* power0 is the first SENSOR_WATTS sensor on the device */
+		mib[3] = SENSOR_WATTS;
+		mib[4] = 0;
+		len = sizeof(s);
+		memset(&s, 0, sizeof(s));
+		if (sysctl(mib, 5, &s, &len, NULL, 0) != -1 &&
+		    !(s.flags & (SENSOR_FINVALID | SENSOR_FUNKNOWN)))
+			power.charging_rate = s.value / 1000000;
+	}
 }
 #endif
 
@@ -531,6 +571,9 @@ update_icon(void)
 	if (power.ac) {
 		if (power.remaining >= 99)
 			snprintf(title, sizeof(title), "Charged");
+		else if (power.charging_rate > 0)
+			snprintf(title, sizeof(title), "Charging at %dW: %d%%",
+			    power.charging_rate, power.remaining);
 		else
 			snprintf(title, sizeof(title), "Charging: %d%%",
 			    power.remaining);
